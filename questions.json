@@ -1,0 +1,5 @@
+[
+  { "text": "Thủ đô của Việt Nam là gì?", "options": ["Huế", "Hà Nội", "Đà Nẵng", "TP. Hồ Chí Minh"], "correct": 1, "time": 15 },
+  { "text": "2 + 2 × 3 = ?", "options": ["12", "10", "8", "6"], "correct": 2, "time": 15 },
+  { "text": "Hành tinh nào gần Mặt Trời nhất?", "options": ["Sao Kim", "Sao Hỏa", "Trái Đất", "Sao Thủy"], "correct": 3, "time": 20 }
+]

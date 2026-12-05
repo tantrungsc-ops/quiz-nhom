@@ -1,0 +1,57 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Màn hình chiếu</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css">
+<style>
+#app{min-height:100vh;padding:3vh 4vw;display:flex;flex-direction:column;gap:2vh}
+h1{font-size:4vw;margin:0}.top{display:flex;justify-content:space-between;align-items:center;font-size:1.6vw;opacity:.85}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:1.5vw}
+.opt{border-radius:12px;padding:2vh 2vw;font-size:2.4vw;display:flex;gap:1vw;align-items:center}
+.opt b{background:rgba(0,0,0,.25);border-radius:8px;padding:.2em .6em}
+.opt.dim{opacity:.25}.opt.right{outline:6px solid #fff}
+.groups{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2vw}
+.g{background:var(--card);border-radius:12px;padding:1.5vh 1.5vw;font-size:1.8vw}
+.g.off{opacity:.35}.g .s{opacity:.8;font-size:1.4vw}
+.tick{color:var(--ok)}.pts{color:var(--ok);font-weight:700}
+#timer{font-size:5vw;font-weight:800}
+.lobby{display:flex;gap:4vw;align-items:center}.lobby img{width:22vw;background:#fff;border-radius:12px}
+.rank{display:flex;flex-direction:column;gap:1vh;font-size:2.4vw}.rank div{background:var(--card);padding:1.5vh 2vw;border-radius:12px;display:flex;justify-content:space-between}
+button{position:fixed;right:2vw;bottom:2vh;font-size:1.6vw;padding:1vh 2vw;border:0;border-radius:10px;background:#fff;color:#222;cursor:pointer;font-weight:700}
+</style></head><body><div id="app"></div><button id="next"></button>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const L=['A','B','C','D'],socket=io();let S=null,offset=0;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+socket.on('connect',()=>socket.emit('host:join'));
+socket.on('state',s=>{S=s;offset=s.now-Date.now();render()});
+const next=()=>socket.emit('host:next');
+document.getElementById('next').onclick=next;
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();next()}});
+setInterval(()=>{const t=document.getElementById('timer');if(t&&S&&S.phase==='question')t.textContent=Math.max(0,Math.ceil((S.endsAt-(Date.now()+offset))/1000))},200);
+
+function groupsHtml(){return '<div class="groups">'+S.groups.map(g=>`<div class="g ${g.name&&g.online?'':'off'}"><b>${g.name?esc(g.name):'Nhóm '+g.id+' (trống)'}</b>
+<div class="s">${S.phase==='lobby'?(g.online?'Đã vào':''):g.score+' điểm'} ${S.phase==='question'&&g.answered?'<span class="tick">✔ đã trả lời</span>':''}</div></div>`).join('')+'</div>'}
+
+function render(){
+  const app=document.getElementById('app'),btn=document.getElementById('next');
+  const labels={lobby:'Bắt đầu (Space)',question:'Hiện đáp án (Space)',reveal:S.qIndex+1<S.total?'Câu tiếp (Space)':'Xem kết quả (Space)',final:'Chơi lại (Space)'};
+  btn.textContent=labels[S.phase];
+  if(S.phase==='lobby'){
+    const url=location.origin+'/play.html';
+    app.innerHTML=`<h1>Quét QR để vào chơi</h1><div class="lobby"><img src="/qr.png?text=${encodeURIComponent(url)}"><div><div style="font-size:2.4vw">${url}</div><p style="font-size:1.6vw">Mỗi nhóm chọn số nhóm của mình rồi nhập tên.</p></div></div>${groupsHtml()}`;
+  }else if(S.phase==='final'){
+    const r=[...S.groups].filter(g=>g.name).sort((a,b)=>b.score-a.score);
+    app.innerHTML=`<h1>🏆 Kết quả chung cuộc</h1><div class="rank">${r.map((g,i)=>`<div><span>${i+1}. ${esc(g.name)}</span><b>${g.score}</b></div>`).join('')}</div>`;
+  }else{
+    const q=S.question,rv=S.reveal;
+    let body;
+    if(rv){
+      const rows=[...rv.results].sort((a,b)=>b.points-a.points||(a.ms??1e9)-(b.ms??1e9)).map(r=>{const g=S.groups[r.id-1];
+        return `<div class="g"><b>${esc(g.name)}</b> — ${r.choice===null?'không trả lời':L[r.choice]+' · '+(r.ms/1000).toFixed(2)+'s'}
+        <div class="s">${r.correct?'<span class="pts">+'+r.points+'</span>':'✘'} · tổng ${g.score}</div></div>`}).join('');
+      body=`<div class="groups">${rows}</div>`;
+    }else body=groupsHtml();
+    app.innerHTML=`<div class="top"><span>Câu ${S.qIndex+1}/${S.total}</span><span id="timer">${rv?'':''}</span></div>
+    <h1>${esc(q.text)}</h1>
+    <div class="opts">${q.options.map((o,i)=>`<div class="opt opt${i} ${rv?(i===rv.correct?'right':'dim'):''}"><b>${L[i]}</b>${esc(o)}</div>`).join('')}</div>${body}`;
+  }
+}
+</script></body></html>

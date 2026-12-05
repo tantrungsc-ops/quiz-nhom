@@ -1,0 +1,3 @@
+:root{--a:#e21b3c;--b:#1368ce;--c:#d89e00;--d:#26890c;--bg:#1b1535;--card:#2a2250;--ok:#2ecc71}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:#fff}
+.opt0{background:var(--a)}.opt1{background:var(--b)}.opt2{background:var(--c)}.opt3{background:var(--d)}

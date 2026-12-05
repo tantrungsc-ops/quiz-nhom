@@ -1,0 +1,48 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Chơi</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><link rel="stylesheet" href="style.css">
+<style>
+#app{min-height:100vh;padding:16px;display:flex;flex-direction:column;gap:14px;justify-content:center;text-align:center}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+button,input{font-size:20px;padding:14px;border-radius:12px;border:0;font-weight:700}
+input{width:100%;text-align:center}.pick button{background:var(--card);color:#fff}.pick button.sel{background:#fff;color:#222}
+.go{background:#fff;color:#222}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:12px;height:70vh}
+.ans button{font-size:15vw;color:#fff;border-radius:16px}.ans button:disabled{opacity:.35}.ans button.mine{opacity:1;outline:6px solid #fff}
+.big{font-size:32px;font-weight:800}.ok{color:var(--ok)}.err{color:#ff6b6b}
+</style></head><body><div id="app"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const L=['A','B','C','D'],socket=io(),app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let token=localStorage.getItem('qtoken');if(!token){token=Math.random().toString(36).slice(2);localStorage.setItem('qtoken',token)}
+let me=JSON.parse(localStorage.getItem('qme')||'null'),S=null,mine=null,selId=me?me.id:null,error='';
+
+function join(id,name){socket.emit('player:join',{id,name,token},r=>{
+  if(r.ok){me={id,name};localStorage.setItem('qme',JSON.stringify(me));error='';}else{me=null;error=r.error}render()})}
+socket.on('connect',()=>{if(me)join(me.id,me.name)});
+socket.on('state',s=>{if(!S||s.qIndex!==S.qIndex||s.phase==='lobby')mine=null;S=s;render()});
+
+function render(){
+  if(!me){
+    app.innerHTML=`<div class="big">Chọn nhóm của bạn</div><div class="pick">${[1,2,3,4,5,6].map(i=>`<button class="${selId===i?'sel':''}" data-i="${i}">Nhóm ${i}</button>`).join('')}</div>
+    <input id="name" placeholder="Tên nhóm" maxlength="20"><button class="go" id="go">Vào chơi</button><div class="err">${esc(error)}</div>`;
+    app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{selId=+b.dataset.i;render()});
+    document.getElementById('go').onclick=()=>{if(!selId){error='Hãy chọn nhóm';return render()}join(selId,document.getElementById('name').value.trim()||'Nhóm '+selId)};
+    return;
+  }
+  if(!S)return;
+  const g=S.groups[me.id-1],head=`<div>${esc(me.name)} · <b>${g.score}</b> điểm</div>`;
+  if(S.phase==='lobby')app.innerHTML=head+'<div class="big">Chờ bắt đầu…</div>';
+  else if(S.phase==='final'){const r=[...S.groups].filter(x=>x.name).sort((a,b)=>b.score-a.score);
+    app.innerHTML=head+`<div class="big">Hạng ${r.findIndex(x=>x.id===me.id)+1}/${r.length}</div>`}
+  else if(S.phase==='question'){
+    const done=mine!==null||g.answered;
+    app.innerHTML=head+`<div class="ans">${L.map((l,i)=>`<button class="opt${i} ${mine===i?'mine':''}" data-c="${i}" ${done?'disabled':''}>${l}</button>`).join('')}</div>${done?'<div>Đã gửi, chờ các nhóm khác…</div>':''}`;
+    app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{mine=+b.dataset.c;socket.emit('player:answer',{choice:mine});render()});
+  }else{
+    const r=S.reveal.results.find(x=>x.id===me.id);
+    app.innerHTML=head+(r&&r.correct?`<div class="big ok">Đúng! +${r.points}</div>`:r&&r.choice!==null?`<div class="big err">Sai</div>`:`<div class="big err">Hết giờ</div>`)+`<div>Đáp án đúng: ${L[S.reveal.correct]}</div>`;
+  }
+}
+render();
+</script></body></html>
